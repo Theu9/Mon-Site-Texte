@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Globe interactif</title>
+  <style>
+ html,body{height:100%;margin:0;background:#0a0f1a;overflow:hidden;font-family:system-ui,Segoe UI,Roboto,Inter,Arial,sans-serif}
+    #globe{position:fixed;inset:0}
+
+    /* Bouton Play overlay */
+    .play {
+      position: fixed; left: 50%; bottom: 10dvh; transform: translateX(-50%);
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 14px 22px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.25);
+      background: radial-gradient(120% 120% at 50% 50%, rgba(96,165,250,.35), rgba(255,255,255,.08));
+      backdrop-filter: blur(10px);
+      color: #e6eef7; font-weight: 800; letter-spacing:.3px; cursor: pointer;
+      box-shadow: 0 12px 40px rgba(0,0,0,.45);
+      opacity: 0; pointer-events: none; transition: opacity .6s ease, transform .2s ease;
+      z-index: 10;
+    }
+    .play svg{width:18px;height:18px;filter: drop-shadow(0 2px 6px rgba(0,0,0,.35));}
+    .play.show { opacity: 1; pointer-events: all; }
+    .play:hover { transform: translateX(-50%) scale(1.03); }
+    .sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+    /* Petit label de consigne */
+    .hint{position:fixed;left:12px;bottom:12px;color:#93a4bc;font-size:12px;z-index:5}
+  </style>
+</head>
+<body>
+   <div id="globe"></div>
+
+  <!-- Bouton PLAY (apparaît après 3.5 s) -->
+  <button id="playBtn" class="play" aria-label="Commencer le quiz">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5v14l11-7z"/>
+    </svg>
+    PLAY
+  </button>
+  <div class="hint">Astuce : fais tourner le globe à la souris 🖱️</div>
+
+  <script src="https://unpkg.com/globe.gl"></script>
+  <script>
+    // --- Globe.gl de base ---
+    const world = Globe()(document.getElementById('globe'))
+      .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-dark.jpg')
+      .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
+      .backgroundColor('#0a0f1a')
+      .showAtmosphere(true)
+      .atmosphereColor('#6aa6ff')
+      .atmosphereAltitude(0.15);
+
+    const controls = world.controls();
+    controls.enablePan = false;
+    world.pointOfView({ lat: 15, lng: -30, altitude: 2.2 }, 0);
+
+    // --- Bouton Play : apparition + navigation vers quiz.html ---
+    const btn = document.getElementById('playBtn');
+
+    // Révéler après ~3.5 s (ajuste 3000–4000 ms si tu veux)
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 3500;
+    setTimeout(()=> btn.classList.add('show'), delay);
+
+    // Clic / clavier → aller au quiz
+    function goQuiz(){
+      document.body.style.transition = 'opacity .2s ease';
+      document.body.style.opacity = '0.92';
+      setTimeout(()=> location.href = 'quiz.html', 120);
+    }
+    btn.addEventListener('click', goQuiz);
+      </script>
+</body>
+</html>

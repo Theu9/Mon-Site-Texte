@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quiz des capitales</title>
+  <meta name="description" content="Répondez à 10 capitales aléatoires. Jeu hasard. Monde capitales" />
+  <style>
+    :root{--bg:#0b1220;--panel:#0f172a;--muted:#93a4bc;--text:#e6eef7;--brand:#60a5fa;--ok:#22c55e;--bad:#ef4444}
+    *{box-sizing:border-box}
+    html,body{margin:0;background:radial-gradient(1200px 800px at 10% 0%,#0d1628,#0b1220);color:var(--text);
+      font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+    header,main{max-width:980px;margin:24px auto;padding:0 20px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.08);
+      border-radius:16px;padding:20px;box-shadow:0 8px 30px rgba(2,8,23,.3)}
+    h1{margin:0 0 6px}
+    .muted{color:var(--muted)}
+    .row{display:grid;grid-template-columns:1fr;gap:12px}
+    @media(min-width:720px){.row{grid-template-columns:1fr 1fr}}
+    label{display:block;font-weight:600;margin-bottom:6px}
+    .country{color:var(--brand)}
+    input[type=text]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+      background:#0b1324;color:var(--text)}
+    input[type=text]:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(96,165,250,.25)}
+    .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+    button{cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:700}
+    .primary{background:var(--brand);color:#081228}
+    .ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.15)}
+    .ok{color:var(--ok);font-weight:800}
+    .bad{color:var(--bad);font-weight:800}
+    .small{font-size:13px;color:var(--muted)}
+    .hidden {display: none;}
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="actions" style="justify-content:space-between;margin-bottom:8px">
+      <button class="ghost" onclick="location.href='index.html'">⟵ Retour</button>
+      <div class="small">Données pays : REST Countries</div>
+    </div>
+    <h1>QUIZ DES CAPTALES</h1>
+    <p class="muted">10 pays au hasard. Il faut faire <strong>10/10</strong> pour gagner 💪</p>
+  </header>
+
+  <main class="card">
+    <div id="loader" class="muted">Chargement des pays…</div>
+    <form id="quiz" class="hidden" novalidate>
+      <div id="questions" class="row"></div>
+      <div class="actions">
+        <button type="submit" class="primary">Valider</button>
+        <button type="button" id="retry" class="ghost">Recommencer (nouvelles questions)</button>
+      </div>
+      <div id="result" style="margin-top:12px"></div>
+      <div id="corrections" class="small"></div>
+    </form>
+  </main>
+
+  <script>
+    const API = 'https://restcountries.com/v3.1/all?fields=name,capital,unMember,cca3';
+    const ALIASES = {
+      "Bolivia (Plurinational State of)": ["sucre","la paz"],
+      "South Africa": ["pretoria","cape town","bloemfontein"],
+      "Eswatini": ["mbabane","lobamba"],
+      "Sri Lanka": ["sri jayawardenepura kotte","kotte","colombo"],
+      "Côte d'Ivoire": ["yamoussoukro","abidjan"],
+      "Benin": ["porto-novo","cotonou"],
+      "Tanzania, United Republic of": ["dodoma","dar es salaam","dar-es-salaam"],
+      "Myanmar": ["naypyidaw","nay pyi taw"],
+      "Nauru": ["yaren","yaren district"],
+      "Netherlands": ["amsterdam","the hague","s-gravenhage","hague"],
+      "Palestine, State of": ["ramallah","east jerusalem","jerusalem"],
+      "Israel": ["jerusalem","tel aviv","tel-aviv"]
+    };
+
+    const S = { all: [], qs: [] };
+    const $ = s => document.querySelector(s);
+
+    const norm = s => (s||"").toString().trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/[^a-z0-9\s'-]/g,'').replace(/\s+/g,' ').trim();
+
+    const pick = (arr,n)=>{ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a.slice(0,n); };
+
+    async function load(){
+      try{
+        const r = await fetch(API, { cache:'force-cache' });
+        const data = await r.json();
+        const filtered = data.filter(c => (c.unMember || c.cca3==='VAT' || c.cca3==='PSE') && Array.isArray(c.capital) && c.capital.length>0);
+        S.all = filtered.map(c => ({
+          name: c.name?.common || c.name?.official,
+          capitals: (ALIASES[c.name?.official] || ALIASES[c.name?.common] || c.capital || []).map(norm)
+        })).filter(c => c.name && c.capitals.length>0);
+
+        newQuiz();
+        $('#loader').style.display='none';
+        $('#quiz').classList.remove('hidden');
+      }catch(e){
+        $('#loader').textContent = "Erreur de chargement. Réessaie.";
+      }
+    }
+
+function render(){
+  const q = document.querySelector('#questions');
+  q.innerHTML = '';
+  S.qs.forEach((c,i)=>{
+    const id = 'q'+i;
+
+    const wrap = document.createElement('div');
+
+    const label = document.createElement('label');
+    label.setAttribute('for', id);
+    label.appendChild(document.createTextNode('Capitale de '));
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'country';
+    nameSpan.textContent = c.name;     // ✅ texte brut, jamais d’HTML
+    label.appendChild(nameSpan);
+    label.appendChild(document.createTextNode(' ?'));
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.id = id;
+    input.autocomplete = 'off';
+    input.placeholder = 'Ta réponse';
+
+    wrap.appendChild(label);
+    wrap.appendChild(input);
+    q.appendChild(wrap);
+  });
+}
+
+    function newQuiz(){
+      S.qs = pick(S.all, 10);
+      render();
+      $('#result').textContent='';
+      $('#corrections').innerHTML='';
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+
+function onSubmit(e){
+  e.preventDefault();
+  let ok = 0;
+  const result = document.querySelector('#result');
+  const corrections = document.querySelector('#corrections');
+  result.textContent = '';
+  corrections.innerHTML = '';
+
+  S.qs.forEach((c,i)=>{
+    const val = norm(document.querySelector('#q'+i).value);
+    const accepted = new Set(c.capitals);
+    if (val && accepted.has(val)) ok++;
+    else {
+      const div = document.createElement('div');
+      const pretty = c.capitals[0].replace(/\b\w/g,m=>m.toUpperCase());
+      // ✅ tout en texte
+      div.textContent = `✔️ ${c.name} : ${pretty}`;
+      corrections.appendChild(div);
+    }
+  });
+
+  const span = document.createElement('span');
+  if (ok === 10) {
+    span.className = 'ok';
+    span.textContent = `${ok}/10 — Félicitations, vous avez gagné 🎉`;
+    result.appendChild(span);
+    corrections.innerHTML = '';
+  } else {
+    span.className = 'bad';
+    span.textContent = `${ok}/10 — Dommage, réessayez !`;
+    result.appendChild(span);
+  }
+}
+
+    document.addEventListener('DOMContentLoaded', ()=>{
+      load();
+      $('#quiz').addEventListener('submit', onSubmit);
+      $('#retry').addEventListener('click', newQuiz);
+    });
+  </script>
+</body>
+</html>
